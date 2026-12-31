@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>Menu</title>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&family=Sora:wght@700;800&display=swap" rel="stylesheet">
+<style>
+:root{--plum:#2c1620;--saffron:#e8792b;--paper:#faf6f1;--ink:#241017;--muted:#8a7a80;--line:#eadfd6;--veg:#16a34a;--nv:#dc2626}
+*{margin:0;box-sizing:border-box}body{font-family:'Plus Jakarta Sans',sans-serif;background:var(--paper);color:var(--ink)}
+.hero{background:linear-gradient(135deg,var(--plum),#3d2030);color:#fff;padding:34px 20px 26px;text-align:center}
+.hero h1{font-family:'Sora';font-size:26px;margin-bottom:4px}.hero p{opacity:.8;font-size:14px}
+.wrap{max-width:680px;margin:0 auto;padding:18px}
+.cat{font-family:'Sora';font-size:18px;margin:22px 0 10px;color:var(--plum);border-bottom:2px solid var(--saffron);display:inline-block;padding-bottom:3px}
+.row{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}
+.nm{font-weight:600}.pr{font-weight:800;color:var(--saffron);white-space:nowrap}
+.vd{width:13px;height:13px;border:2px solid var(--veg);border-radius:3px;display:inline-grid;place-items:center;margin-right:7px;vertical-align:middle}
+.vd b{width:5px;height:5px;border-radius:50%;background:var(--veg);display:block}.vd.nv{border-color:var(--nv)}.vd.nv b{background:var(--nv)}
+.ft{text-align:center;color:var(--muted);font-size:12px;padding:24px}
+</style></head>
+<body>
+<div class="hero"><h1 id="t">Menu</h1><p>Digital menu · powered by Auxora</p></div>
+<div class="wrap" id="app">Loading…</div>
+<div class="ft">Auxora Restaurant OS</div>
+<script>
+const org = new URLSearchParams(location.search).get('org') || 1;
+const money = n => '₹' + (+n).toLocaleString('en-IN');
+fetch('/api/qr_menu', {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({org})})
+.then(r=>r.json()).then(d=>{
+  if(d.org&&d.org.name){document.getElementById('t').textContent=d.org.name;document.title=d.org.name+' · Menu';}
+  const app=document.getElementById('app');app.innerHTML='';
+  if(!d.categories||!d.categories.length){app.innerHTML='<p style="color:#8a7a80">Menu coming soon.</p>';return;}
+  d.categories.forEach(c=>{
+    const its=d.items.filter(i=>i.cat_id==c.id);if(!its.length)return;
+    const h=document.createElement('div');h.className='cat';h.textContent=c.name;app.appendChild(h);
+    its.forEach(i=>{const r=document.createElement('div');r.className='row';
+      r.innerHTML='<div class="nm"><span class="vd '+(i.veg==1?'':'nv')+'"><b></b></span>'+i.name+'</div><div class="pr">'+money(i.price)+'</div>';
+      app.appendChild(r);});
+  });
+}).catch(()=>{document.getElementById('app').innerHTML='<p>Could not load menu.</p>';});
+</script>
+</body></html>

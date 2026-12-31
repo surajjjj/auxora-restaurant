@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>Order Online</title>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&family=Sora:wght@700;800&display=swap" rel="stylesheet">
+<style>
+:root{--plum:#2c1620;--saffron:#e8792b;--paper:#faf6f1;--ink:#241017;--muted:#8a7a80;--line:#eadfd6;--veg:#16a34a;--nv:#dc2626}
+*{margin:0;box-sizing:border-box}body{font-family:'Plus Jakarta Sans',sans-serif;background:var(--paper);color:var(--ink);padding-bottom:120px}
+.hero{background:linear-gradient(135deg,var(--plum),#3d2030);color:#fff;padding:30px 20px;text-align:center}
+.hero h1{font-family:'Sora';font-size:24px}.hero p{opacity:.8;font-size:13px;margin-top:4px}
+.wrap{max-width:680px;margin:0 auto;padding:16px}
+.cat{font-family:'Sora';font-size:17px;margin:20px 0 8px;color:var(--plum)}
+.row{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px;background:#fff;border:1px solid var(--line);border-radius:12px;margin-bottom:8px}
+.nm{font-weight:600}.pr{color:var(--saffron);font-weight:700;font-size:13px}
+.vd{width:12px;height:12px;border:2px solid var(--veg);border-radius:3px;display:inline-grid;place-items:center;margin-right:6px}.vd b{width:5px;height:5px;border-radius:50%;background:var(--veg);display:block}.vd.nv{border-color:var(--nv)}.vd.nv b{background:var(--nv)}
+.qbtn{display:flex;align-items:center;gap:0;border:1px solid var(--saffron);border-radius:8px;overflow:hidden}
+.qbtn button{width:30px;height:30px;background:#fff;color:var(--saffron);font-weight:800;font-size:17px;border:none}.qbtn span{width:28px;text-align:center;font-weight:700}
+.add{background:var(--saffron);color:#fff;border:none;padding:7px 16px;border-radius:8px;font-weight:700}
+.bar{position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid var(--line);padding:14px 16px;box-shadow:0 -4px 20px rgba(0,0,0,.08)}
+.bar .inner{max-width:680px;margin:0 auto;display:flex;gap:10px;align-items:center}
+.cob{flex:1;background:linear-gradient(135deg,var(--saffron),#d96a1f);color:#fff;border:none;padding:14px;border-radius:12px;font-weight:800;font-size:15px}
+.cob:disabled{opacity:.5}
+.ov{position:fixed;inset:0;background:rgba(36,16,23,.5);display:grid;place-items:end center;z-index:50}
+.sheet{background:#fff;width:100%;max-width:680px;border-radius:18px 18px 0 0;padding:20px;max-height:85vh;overflow:auto}
+.f{width:100%;padding:12px;border:1px solid var(--line);border-radius:10px;margin-bottom:10px;font-size:14px;font-family:inherit}
+.ok{text-align:center;padding:30px}.ok .c{font-size:50px}
+</style></head>
+<body>
+<div class="hero"><h1 id="t">Order Online</h1><p>Fresh, hot, delivered</p></div>
+<div class="wrap" id="app">Loading…</div>
+<div class="bar"><div class="inner"><div id="cartinfo" style="flex:1;font-size:13px;color:var(--muted)">Cart empty</div><button class="cob" id="cob" disabled onclick="checkout()">Checkout</button></div></div>
+<div class="ov" id="ov" style="display:none"><div class="sheet" id="sheet"></div></div>
+<script>
+const org=new URLSearchParams(location.search).get('org')||1;
+const money=n=>'₹'+(+n).toLocaleString('en-IN');
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+let MENU={},cart={},busy=false;
+const sums=()=>{const a=Object.values(cart).reduce((s,x)=>s+x.qty*x.price,0),t=Math.round(a*(+MENU.tax_rate||0))/100;return{sub:a,tax:t,total:Math.round((a+t)*100)/100};};
+fetch('/api/qr_menu',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({org})}).then(r=>r.json()).then(d=>{
+  if(d.org&&d.org.name){document.getElementById('t').textContent=d.org.name;document.title='Order · '+d.org.name;}
+  MENU=d;render();
+});
+function render(){
+  const app=document.getElementById('app');app.innerHTML='';
+  if(!MENU.categories||!MENU.categories.length){app.innerHTML='<p style="color:#8a7a80">Menu coming soon.</p>';return;}
+  MENU.categories.forEach(c=>{const its=MENU.items.filter(i=>i.cat_id==c.id);if(!its.length)return;
+    const h=document.createElement('div');h.className='cat';h.textContent=c.name;app.appendChild(h);
+    its.forEach(i=>{const r=document.createElement('div');r.className='row';
+      const q=cart[i.id]?cart[i.id].qty:0;
+      r.innerHTML='<div><div class="nm"><span class="vd '+(i.veg==1?'':'nv')+'"><b></b></span>'+esc(i.name)+'</div><div class="pr">'+money(i.price)+'</div></div>'+
+        (q>0?'<div class="qbtn"><button onclick="chg('+i.id+',-1)">−</button><span>'+q+'</span><button onclick="chg('+i.id+',1)">+</button></div>':'<button class="add" onclick="chg('+i.id+',1)">ADD</button>');
+      app.appendChild(r);});
+  });
+  updateBar();
+}
+function chg(id,d){const it=MENU.items.find(x=>x.id==id);if(!cart[id])cart[id]={item_id:id,name:it.name,price:+it.price,qty:0};cart[id].qty+=d;if(cart[id].qty<=0)delete cart[id];render();}
+function updateBar(){const items=Object.values(cart);const n=items.reduce((s,x)=>s+x.qty,0);const amt=items.reduce((s,x)=>s+x.qty*x.price,0);
+  document.getElementById('cartinfo').textContent=n?n+' item'+(n>1?'s':'')+' · '+money(amt):'Cart empty';
+  document.getElementById('cob').disabled=!n;document.getElementById('cob').textContent=n?'Checkout · '+money(amt):'Checkout';}
+function checkout(){document.getElementById('ov').style.display='grid';
+  document.getElementById('sheet').innerHTML='<h3 style="font-family:Sora;font-size:18px;margin-bottom:14px">Your details</h3>'+
+  '<input class="f" id="cn" placeholder="Your name"/><input class="f" id="cp" placeholder="Phone number"/><textarea class="f" id="ca" rows="2" placeholder="Delivery address"></textarea>'+
+  (()=>{const s=sums();return '<div style="font-size:14px;color:#8a7a80;margin:4px 0 14px">'+(s.tax?'Items '+money(s.sub)+' + GST '+money(s.tax)+'<br>':'')+'<b style="color:#241017;font-size:16px">Total '+money(s.total)+'</b></div>';})()+
+  (MENU.pay_online?'<button class="cob" style="width:100%" onclick="place(1)">Pay online</button><button class="cob" style="width:100%;margin-top:10px;background:#2c1620" onclick="place(0)">Cash on delivery</button>':'<button class="cob" style="width:100%" onclick="place(0)">Place order</button>')+
+  '<button style="width:100%;background:none;border:none;color:#8a7a80;padding:12px;margin-top:4px" onclick="document.getElementById(\'ov\').style.display=\'none\'">Cancel</button>';}
+function done(msg){cart={};busy=false;document.getElementById('ov').style.display='grid';document.getElementById('sheet').innerHTML='<div class="ok"><div class="c">✅</div><h3 style="font-family:Sora;margin:10px 0">Order placed!</h3><p style="color:#8a7a80">'+esc(msg)+'</p><button class="cob" style="width:100%;margin-top:16px" onclick="document.getElementById(\'ov\').style.display=\'none\';render()">Done</button></div>';}
+const post=(n,b)=>fetch('/api/'+n,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)}).then(r=>r.json()).then(d=>{if(!d.ok)throw new Error(d.error||'Something went wrong');return d;});
+const loadPay=()=>window.Razorpay?Promise.resolve():new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://checkout.razorpay.com/v1/checkout.js';s.onload=ok;s.onerror=()=>no(new Error('Payment page could not load. Please try cash on delivery.'));document.head.appendChild(s);});
+async function place(online){
+  if(busy)return;const v=id=>document.getElementById(id).value.trim();
+  if(!/^[+0-9 -]{10,15}$/.test(v('cp'))||!v('ca')){alert('Please enter your phone number and address');return;}
+  busy=true;
+  try{
+    if(online)await loadPay();
+    const d=await post('place_order',{org,pay:online?'online':'cod',customer_name:v('cn')||'Guest',phone:v('cp'),address:v('ca'),items:Object.values(cart).map(x=>({item_id:x.item_id,qty:x.qty}))});
+    if(!d.pay){done(d.message);return;}
+    new Razorpay({key:d.pay.key,order_id:d.pay.order_id,amount:d.pay.amount,currency:'INR',name:document.getElementById('t').textContent,prefill:{name:v('cn'),contact:v('cp')},theme:{color:'#e8792b'},
+      handler:async p=>{try{done((await post('pay_verify',p)).message);}catch(e){busy=false;alert('Payment is being checked. Please call the restaurant with payment id '+p.razorpay_payment_id+' before paying again.');}},
+      modal:{ondismiss:()=>{busy=false;}}}).open();
+  }catch(e){busy=false;alert(e.message);}
+}
+</script>
+</body></html>
